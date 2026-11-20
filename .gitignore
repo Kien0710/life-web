@@ -1,0 +1,5 @@
+data.db
+.env
+music/
+*.m4a
+__pycache__/
