@@ -1,6 +1,6 @@
 # SPEC: Web local quản lý cuộc sống và học tiếng Anh
 
-Phiên bản: 1.0 (đã chốt, sẵn sàng triển khai)
+Phiên bản: 1.1 (thêm bố cục nhiều màn hình có sidebar)
 Chủ sở hữu: Lê Hồ Trung Kiên
 
 ## 1. Mục tiêu
@@ -18,13 +18,38 @@ Một người dùng duy nhất. Không có đăng nhập, không có tài kho�
 - Không có push notification từ máy chủ. Thông báo chỉ là nhắc việc cục bộ khi web đang mở (xem mục 5.1).
 - Không lưu hoặc cắt clip từ phim, không lưu video tải từ YouTube vào web (xem mục 11).
 
-## 4. Luồng sử dụng hằng ngày
+## 4. Bố cục, điều hướng và luồng dùng
 
-1. Mở web, màn hình đầu tiên là **danh sách việc hôm nay**.
-2. Làm việc trong ngày: đánh dấu hoàn thành, thêm việc mới.
-3. Vào mục **học tiếng Anh**: luyện nói phản xạ, shadowing, chat với AI, và viết nhật ký.
-4. Khi cần, vào mục **nghe nhạc** để nghe bài hát nước ngoài yêu thích.
-5. Lưu hoặc tra cứu **tài liệu tham khảo** trong danh mục "nội dung".
+### 4.1. Nguyên tắc giao diện
+
+- **Một việc chính mỗi màn hình.** Mỗi trang chỉ có một khối nội dung chính. Phần phụ (thống kê, gợi ý) thu gọn hoặc đặt ở cuối trang.
+- **Tối đa 5 mục trong sidebar.** Thêm mục mới phải bỏ hoặc gộp mục cũ.
+- **Không hiển thị cùng lúc quá 3 hành động nổi bật** trên một màn hình. Các thao tác phụ đưa vào menu "…".
+- **Không có điểm XP, cấp độ, huy hiệu hay bảng xếp hạng.** Web tập trung vào việc làm và việc học, không tạo áp lực game hóa.
+- **Dùng chung một bộ màu và kiểu chữ** trên mọi màn hình, theo bộ design token đã chốt. Chế độ sáng và tối cùng dùng một bố cục.
+
+### 4.2. Sidebar và các màn hình
+
+Sidebar bên trái trên máy tính, chỉ hiện biểu tượng và tên ngắn. Trên điện thoại hoặc màn hình hẹp, sidebar thu thành thanh dưới cùng.
+
+| Mục | Màn hình | Nội dung chính |
+|---|---|---|
+| Hôm nay | Việc hôm nay | Danh sách việc, thêm việc nhanh, nhắc việc |
+| Tiếng Anh | Học tiếng Anh | Chọn một trong bốn phần: Nói và shadowing, Chat AI, Nhật ký, Từ vựng và ngữ pháp |
+| Nhạc | Nghe nhạc | Danh sách file m4a, trình phát |
+| Tài liệu | Tài liệu và đường tắt | Tài liệu tham khảo, đường tắt đến trang học |
+| Cài đặt | Cài đặt | Mức tiếng Anh hiện tại, chế độ sáng/tối, thời gian nhắc việc, xuất/nhập JSON |
+
+**Trang "Học tiếng Anh"** dùng thanh con ở đầu trang để chuyển giữa bốn phần, mỗi phần là một màn hình riêng, không hiển thị đồng thời.
+
+**Trang "Hôm nay"** không hiển thị việc đã hoàn thành cho đến khi người dùng bấm "Hiện việc đã xong", để danh sách gọn.
+
+### 4.3. Luồng dùng hằng ngày
+
+1. Mở web, vào **Hôm nay**, xem việc cần làm.
+2. Làm các việc học tập: bấm vào mục Tiếng Anh, chọn phần cần luyện.
+3. Viết nhật ký cuối ngày ở phần Nhật ký.
+4. Khi cần, mở Nhạc hoặc Tài liệu.
 
 ## 5. Chức năng chi tiết
 

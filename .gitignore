@@ -1,5 +1,29 @@
-data.db
-.env
-music/
-*.m4a
+
+# History and backup
+.history/
+*.history
+* copy
+*.bak
+
+# Dependencies
+node_modules/
+
+# Python cache
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+
+# Build
+dist/
+build/
+
+# Database backup (do not ignore data.db automatically)
