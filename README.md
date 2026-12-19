@@ -3,7 +3,9 @@
 Web app chạy local để quản lý việc hằng ngày và tự học tiếng Anh (mức A2), dùng cho một người.
 *A local-first personal app for daily tasks and English practice — Flask + SQLite backend, React + Vite + Tailwind frontend.*
 
-Chi tiết yêu cầu: xem [SPEC.md](SPEC.md).
+Chi tiết yêu cầu: xem [SPEC.md](SPEC.md) · Giới thiệu dự án: [portfolio](https://kien0710.github.io/#/work/life-web).
+
+![Màn hình Việc hôm nay](docs/screenshots/lifeweb-today.jpg)
 
 ## Tính năng
 
@@ -14,6 +16,14 @@ Chi tiết yêu cầu: xem [SPEC.md](SPEC.md).
 | **Nhạc** | Upload và phát file m4a |
 | **Tài liệu** | Link, file PDF/ảnh, ghi chú, tag, gắn với việc; đường tắt mở nhanh trang học |
 | **Cài đặt** | Sáng/tối, xuất/nhập toàn bộ dữ liệu ra JSON |
+
+## Ảnh chụp
+
+| Ôn thẻ từ vựng theo lịch lặp lại | Nhật ký tiếng Anh và góp ý lỗi |
+|---|---|
+| ![Ôn thẻ từ vựng](docs/screenshots/lifeweb-vocab.jpg) | ![Nhật ký tiếng Anh](docs/screenshots/lifeweb-diary.jpg) |
+
+*Ảnh chụp dùng dữ liệu mẫu, không phải dữ liệu thật.*
 
 ## Công nghệ
 
