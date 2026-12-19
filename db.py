@@ -78,3 +78,18 @@ def init_db():
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(tasks)")}
         if "done_day" not in cols:
             conn.execute("ALTER TABLE tasks ADD COLUMN done_day TEXT")
+        # Thẻ từ vựng và ngữ pháp, ôn theo lịch lặp lại (box càng cao, khoảng cách càng dài)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS cards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL,
+                topic TEXT,
+                front TEXT NOT NULL,
+                back TEXT NOT NULL,
+                example TEXT,
+                box INTEGER NOT NULL DEFAULT 0,
+                due TEXT NOT NULL,
+                last_review TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)

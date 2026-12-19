@@ -628,5 +628,118 @@ def delete_shortcut(sid):
         conn.execute("DELETE FROM shortcuts WHERE id = ?", (sid,))
     return jsonify({"ok": True})
 
+# ===== Từ vựng và ngữ pháp, ôn theo lịch lặp lại (bước 8) =====
+from decks import DECKS
+
+CARD_KINDS = ["vocab", "grammar"]
+# Khoảng cách ôn (ngày) theo box: nhớ thì lên box, quên thì về box 0
+REVIEW_DAYS = [1, 2, 4, 7, 15, 30, 60]
+
+
+@app.route("/api/cards", methods=["GET"])
+def list_cards():
+    only_due = request.args.get("due") == "1"
+    today = datetime.now().date().isoformat()
+    sql = "SELECT * FROM cards"
+    args = ()
+    if only_due:
+        sql += " WHERE due <= ?"
+        args = (today,)
+    sql += " ORDER BY due, id"
+    with get_conn() as conn:
+        rows = conn.execute(sql, args).fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/cards/stats", methods=["GET"])
+def card_stats():
+    today = datetime.now().date().isoformat()
+    with get_conn() as conn:
+        total = conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
+        due = conn.execute("SELECT COUNT(*) FROM cards WHERE due <= ?", (today,)).fetchone()[0]
+        learned = conn.execute("SELECT COUNT(*) FROM cards WHERE box >= 3").fetchone()[0]
+    return jsonify({"total": total, "due": due, "learned": learned})
+
+
+def insert_card(conn, kind, topic, front, back, example):
+    now = datetime.now()
+    conn.execute(
+        "INSERT INTO cards (kind, topic, front, back, example, box, due, created_at) "
+        "VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+        (kind, topic, front, back, example, now.date().isoformat(), now.isoformat(timespec="seconds")),
+    )
+
+
+@app.route("/api/cards", methods=["POST"])
+def add_card():
+    data = request.get_json(silent=True) or {}
+    kind = data.get("kind")
+    front = (data.get("front") or "").strip()
+    back = (data.get("back") or "").strip()
+    if kind not in CARD_KINDS:
+        return jsonify({"error": "Loại thẻ không hợp lệ"}), 400
+    if not front or not back:
+        return jsonify({"error": "Cần có mặt trước và mặt sau"}), 400
+    with get_conn() as conn:
+        insert_card(
+            conn, kind, (data.get("topic") or "").strip() or None, front, back,
+            (data.get("example") or "").strip() or None,
+        )
+    return jsonify({"ok": True}), 201
+
+
+@app.route("/api/cards/<int:cid>", methods=["DELETE"])
+def delete_card(cid):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM cards WHERE id = ?", (cid,))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/cards/<int:cid>/review", methods=["POST"])
+def review_card(cid):
+    result = (request.get_json(silent=True) or {}).get("result")
+    if result not in ("good", "again"):
+        return jsonify({"error": "Kết quả ôn không hợp lệ"}), 400
+    with get_conn() as conn:
+        card = conn.execute("SELECT box FROM cards WHERE id = ?", (cid,)).fetchone()
+        if not card:
+            return jsonify({"error": "Không tìm thấy thẻ"}), 404
+        box = min(card["box"] + 1, len(REVIEW_DAYS) - 1) if result == "good" else 0
+        today = datetime.now().date()
+        due = today + timedelta(days=REVIEW_DAYS[box])
+        conn.execute(
+            "UPDATE cards SET box = ?, due = ?, last_review = ? WHERE id = ?",
+            (box, due.isoformat(), today.isoformat(), cid),
+        )
+    return jsonify({"ok": True, "box": box, "due": due.isoformat()})
+
+
+@app.route("/api/decks", methods=["GET"])
+def list_decks():
+    with get_conn() as conn:
+        rows = conn.execute("SELECT topic, COUNT(*) AS n FROM cards GROUP BY topic").fetchall()
+    added = {r["topic"]: r["n"] for r in rows}
+    return jsonify(
+        [{"topic": t, "size": len(c), "added": added.get(t, 0)} for t, c in DECKS.items()]
+    )
+
+
+@app.route("/api/decks/add", methods=["POST"])
+def add_deck():
+    topic = (request.get_json(silent=True) or {}).get("topic")
+    if topic not in DECKS:
+        return jsonify({"error": "Không có chủ đề này"}), 404
+    with get_conn() as conn:
+        existing = {
+            r["front"] for r in conn.execute("SELECT front FROM cards WHERE topic = ?", (topic,))
+        }
+        added = 0
+        for kind, front, back, example in DECKS[topic]:
+            if front not in existing:
+                insert_card(conn, kind, topic, front, back, example)
+                added += 1
+    return jsonify({"ok": True, "added": added})
+
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

@@ -75,6 +75,32 @@ export interface Resource {
   created_at: string;
 }
 
+export type CardKind = 'vocab' | 'grammar';
+
+export interface Card {
+  id: number;
+  kind: CardKind;
+  topic: string | null;
+  front: string;
+  back: string;
+  example: string | null;
+  box: number;
+  due: string;
+  last_review: string | null;
+}
+
+export interface CardStats {
+  total: number;
+  due: number;
+  learned: number;
+}
+
+export interface Deck {
+  topic: string;
+  size: number;
+  added: number;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json' },
@@ -147,6 +173,20 @@ export const api = {
   },
   deleteResource: (id: number) => request<{ ok: boolean }>(`/api/resources/${id}`, { method: 'DELETE' }),
   resourceFileUrl: (id: number) => `/api/resources/${id}/file`,
+
+  listCards: (dueOnly = false) => request<Card[]>(`/api/cards${dueOnly ? '?due=1' : ''}`),
+  cardStats: () => request<CardStats>('/api/cards/stats'),
+  addCard: (card: { kind: CardKind; front: string; back: string; example: string; topic: string }) =>
+    request<{ ok: boolean }>('/api/cards', { method: 'POST', body: JSON.stringify(card) }),
+  deleteCard: (id: number) => request<{ ok: boolean }>(`/api/cards/${id}`, { method: 'DELETE' }),
+  reviewCard: (id: number, result: 'good' | 'again') =>
+    request<{ ok: boolean; box: number; due: string }>(`/api/cards/${id}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ result }),
+    }),
+  listDecks: () => request<Deck[]>('/api/decks'),
+  addDeck: (topic: string) =>
+    request<{ ok: boolean; added: number }>('/api/decks/add', { method: 'POST', body: JSON.stringify({ topic }) }),
 
   deleteMusic: (name: string) =>
     request<{ ok: boolean }>(`/api/music/${encodeURIComponent(name)}`, { method: 'DELETE' }),
