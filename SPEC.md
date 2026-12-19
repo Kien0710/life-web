@@ -134,7 +134,7 @@ Toàn bộ dữ liệu lưu trong **một file SQLite** trong thư mục dự á
 ## 7. Lưu trữ và đóng gói
 
 - Dữ liệu nằm trong một thư mục dự án, được đồng bộ bằng **Google Drive hoặc OneDrive** (gói miễn phí).
-- Mã nguồn đẩy lên **GitHub repo private** (miễn phí) để có lịch sử thay đổi và dễ khôi phục.
+- Mã nguồn đẩy lên **GitHub repo công khai** (`Kien0710/life-web`, liên kết từ portfolio) để có lịch sử thay đổi và dễ khôi phục. Dữ liệu cá nhân (`data.db`, `music/`, `resources/`, `.env`, file sao lưu JSON) **không** đưa lên Git.
 - Có chức năng **xuất/nhập JSON** làm bản sao lưu dự phòng.
 - Đóng gói sao cho chạy được trên laptop khác: hướng dẫn cài đặt ngắn, không phụ thuộc máy cụ thể.
 - Quy tắc sử dụng: không mở web trên hai máy cùng lúc, để tránh xung đột file dữ liệu.
@@ -182,7 +182,7 @@ Trước khi đưa nội dung vào web, nên kiểm tra giấy phép của từn
 Thứ tự được chọn để có giá trị dùng hằng ngày sớm nhất, và giảm rủi ro khi làm quá nhiều một lúc.
 
 1. **Việc hôm nay:** thêm, sửa, đánh dấu hoàn thành, ràng buộc danh mục "học tập", mức ưu tiên, lặp lại theo lịch, nhắc việc Khẩn và Cao.
-2. **Lưu trữ:** SQLite, xuất/nhập JSON, hướng dẫn chạy trên laptop khác, đồng bộ thư mục Drive/OneDrive, khởi tạo GitHub repo private.
+2. **Lưu trữ:** SQLite, xuất/nhập JSON, hướng dẫn chạy trên laptop khác, đồng bộ thư mục Drive/OneDrive, khởi tạo GitHub repo (công khai, không chứa dữ liệu cá nhân).
 3. **Nhật ký tiếng Anh:** viết mỗi ngày, AI góp ý ở mức A2.
 4. **Luyện nói và shadowing:** bài theo chủ đề lớp, bắt đầu từ "mô tả tính cách".
 5. **Chat AI:** Gemini gói miễn phí, prompt đặt vai trò luyện giao tiếp A2.
