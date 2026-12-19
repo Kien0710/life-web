@@ -1,6 +1,6 @@
 # SPEC: Web local quản lý cuộc sống và học tiếng Anh
 
-Phiên bản: 1.1 (thêm bố cục nhiều màn hình có sidebar)
+Phiên bản: 1.3 (thêm quy tắc sắp xếp việc)
 Chủ sở hữu: Lê Hồ Trung Kiên
 
 ## 1. Mục tiêu
@@ -67,6 +67,8 @@ Mỗi việc có các trường:
 | Lặp lại | Không | Có thể đặt lặp theo lịch (ví dụ hằng ngày, hằng tuần) |
 
 Quy tắc bắt buộc: mọi việc thuộc danh mục **học tập** phải có hạn chót hoặc giờ làm.
+
+**Sắp xếp:** theo mức ưu tiên (Khẩn → Cao → Vừa → Thấp), trong cùng mức thì việc có hạn chót gần hơn đứng trên. Việc không có hạn chót đứng sau cùng trong mức của nó. Việc đã xong không nằm trong danh sách chính.
 
 **Nhắc việc:** chỉ áp dụng cho việc có mức **Khẩn** hoặc **Cao** và sắp đến hạn. Thời điểm nhắc: mức **Khẩn** nhắc trước **3 giờ**, mức **Cao** nhắc trước **1 ngày** so với hạn chót hoặc giờ làm.
 
@@ -145,8 +147,10 @@ Toàn bộ dữ liệu lưu trong **một file SQLite** trong thư mục dự á
 
 ## 9. Gợi ý kỹ thuật (chưa chốt)
 
-- Backend: có thể dùng Python (Flask) hoặc Node.js, kèm SQLite.
-- Frontend: HTML, CSS, JavaScript đơn giản, chạy trên trình duyệt.
+- Backend: **Python Flask** cung cấp API (`/api/...`), dữ liệu lưu trong **SQLite**.
+- Frontend: **React + Vite + Tailwind**, tái sử dụng bộ giao diện đã tạo trước đó (sidebar, theme sáng/tối, thẻ, thanh tiến độ). Dữ liệu mẫu được thay bằng gọi API của Flask.
+- Khi build xong, Vite xuất ra thư mục `dist/` và Flask phục vụ thư mục này. Chạy một lệnh là mở được web.
+- Các phần không thuộc SPEC (khóa học, XP, cấp độ, huy hiệu, đăng xuất, công tắc thông báo đẩy) sẽ được bỏ khi tái sử dụng.
 - Chat AI: gọi Gemini API (gói miễn phí). Khóa API lưu trong file cấu hình cục bộ, **không** đưa lên Git hay thư mục đồng bộ công khai.
 
 ## 10. Quyết định đã chốt (thay cho câu hỏi mở)

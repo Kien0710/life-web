@@ -25,3 +25,52 @@ def init_db():
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        # Nhật ký: mỗi ngày một bài (day là khóa chính)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS diary (
+                day TEXT PRIMARY KEY,
+                content TEXT NOT NULL,
+                feedback TEXT,
+                updated_at TEXT
+            )
+        """)
+        # Tiến độ luyện nói: mỗi lần đánh dấu là một dòng
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS shadow_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key TEXT NOT NULL,
+                day TEXT NOT NULL
+            )
+        """)
+        # Hội thoại với AI: role là "user" hoặc "model"
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS chat_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        # Tài liệu tham khảo
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS resources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                url TEXT,
+                note TEXT,
+                tags TEXT,
+                task_id INTEGER,
+                file_name TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        # Đường tắt đến trang bên ngoài
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS shortcuts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL,
+                task_id INTEGER,
+                created_at TEXT NOT NULL
+            )
+        """)

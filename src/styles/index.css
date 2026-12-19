@@ -3,3 +3,10 @@
 @import 'tw-animate-css';
 @import './default_theme.css';
 @import './globals.css';
+
+/* Ô nhập, lịch và danh sách thả của trình duyệt theo đúng chế độ sáng/tối */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+.dark {
+  --input-background: oklch(0.269 0 0);
+}

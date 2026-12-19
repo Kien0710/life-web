@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Check, Trash2 } from 'lucide-react';
+import { Bell, Check, ExternalLink, Trash2 } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import { api, Task, Priority, PRIORITIES, CATEGORIES, REPEATS } from '../lib/api';
+import { api, Task, Priority, PRIORITIES, CATEGORIES, REPEATS, Shortcut } from '../lib/api';
 
 // Nhắc việc theo SPEC: Khẩn trước 3 giờ, Cao trước 1 ngày
 const LEAD_MS: Record<string, number> = {
@@ -27,6 +27,7 @@ function formatTime(value: string) {
 
 export function TodayPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
   const [showDone, setShowDone] = useState(false);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
@@ -59,6 +60,7 @@ export function TodayPage() {
     try {
       const list = await api.listTasks();
       setTasks(list);
+      setShortcuts(await api.listShortcuts());
       checkReminders(list);
     } catch (e) {
       setError((e as Error).message);
@@ -75,6 +77,10 @@ export function TodayPage() {
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (!name.trim()) {
+      setError('Thiếu tên việc');
+      return;
+    }
     try {
       await api.addTask({
         name: name.trim(),
@@ -110,6 +116,10 @@ export function TodayPage() {
 
   const pending = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done);
+  const linkByTask = new Map<number, string>();
+  for (const s of shortcuts) {
+    if (s.task_id != null && !linkByTask.has(s.task_id)) linkByTask.set(s.task_id, s.url);
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 lg:p-8">
@@ -136,7 +146,6 @@ export function TodayPage() {
               placeholder="Tên việc"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              required
             />
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               Giờ làm
@@ -178,7 +187,7 @@ export function TodayPage() {
           <p className="py-8 text-center text-muted-foreground">Không còn việc nào. Nghỉ ngơi một chút nhé.</p>
         )}
         {pending.map((t) => (
-          <TaskRow key={t.id} task={t} onToggle={toggle} onDelete={remove} />
+          <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onDelete={remove} />
         ))}
       </section>
 
@@ -187,7 +196,10 @@ export function TodayPage() {
           <Button variant="ghost" size="sm" onClick={() => setShowDone(!showDone)}>
             {showDone ? 'Ẩn việc đã xong' : `Hiện việc đã xong (${done.length})`}
           </Button>
-          {showDone && done.map((t) => <TaskRow key={t.id} task={t} onToggle={toggle} onDelete={remove} />)}
+          {showDone &&
+            done.map((t) => (
+              <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onDelete={remove} />
+            ))}
         </section>
       )}
     </div>
@@ -196,10 +208,12 @@ export function TodayPage() {
 
 function TaskRow({
   task,
+  link,
   onToggle,
   onDelete,
 }: {
   task: Task;
+  link?: string;
   onToggle: (id: number) => void;
   onDelete: (id: number) => void;
 }) {
@@ -228,6 +242,12 @@ function TaskRow({
             {task.repeat && <span>· {task.repeat}</span>}
           </div>
         </div>
+        {link && (
+          <Button size="sm" variant="outline" onClick={() => window.open(link, '_blank', 'noopener')} aria-label="Mở trang học">
+            <ExternalLink className="mr-2 h-4 w-4" />
+            Mở
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={() => onDelete(task.id)} aria-label="Xóa việc">
           <Trash2 className="h-4 w-4" />
         </Button>
