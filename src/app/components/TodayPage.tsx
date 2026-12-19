@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Check, ExternalLink, Trash2 } from 'lucide-react';
+import { Bell, Check, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -36,6 +36,8 @@ export function TodayPage() {
   const [priority, setPriority] = useState<Priority>('Vừa');
   const [category, setCategory] = useState('cá nhân');
   const [repeat, setRepeat] = useState('');
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
@@ -74,6 +76,28 @@ export function TodayPage() {
     return () => clearInterval(timer);
   }, [load]);
 
+  function resetForm() {
+    setEditingId(null);
+    setName('');
+    setStartTime('');
+    setDeadline('');
+    setPriority('Vừa');
+    setCategory('cá nhân');
+    setRepeat('');
+  }
+
+  function startEdit(t: Task) {
+    setEditingId(t.id);
+    setName(t.name);
+    setStartTime(t.start_time ?? '');
+    setDeadline(t.deadline ?? '');
+    setPriority(t.priority);
+    setCategory(t.category);
+    setRepeat(t.repeat ?? '');
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -81,19 +105,21 @@ export function TodayPage() {
       setError('Thiếu tên việc');
       return;
     }
+    const payload = {
+      name: name.trim(),
+      start_time: startTime || null,
+      deadline: deadline || null,
+      priority,
+      category,
+      repeat: repeat || null,
+    };
     try {
-      await api.addTask({
-        name: name.trim(),
-        start_time: startTime || null,
-        deadline: deadline || null,
-        priority,
-        category,
-        repeat: repeat || null,
-      });
-      setName('');
-      setStartTime('');
-      setDeadline('');
-      setRepeat('');
+      if (editingId != null) {
+        await api.updateTask(editingId, payload);
+      } else {
+        await api.addTask(payload);
+      }
+      resetForm();
       await load();
     } catch (err) {
       setError((err as Error).message);
@@ -101,13 +127,25 @@ export function TodayPage() {
   }
 
   async function toggle(id: number) {
-    await api.toggleDone(id);
-    await load();
+    try {
+      const res = await api.toggleDone(id);
+      notified.current.delete(id);
+      setNotice(res.rolled ? 'Đã xong. Việc lặp lại được dời sang lần kế tiếp.' : '');
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   async function remove(id: number) {
-    await api.deleteTask(id);
-    await load();
+    if (!window.confirm('Xóa việc này?')) return;
+    try {
+      await api.deleteTask(id);
+      if (editingId === id) resetForm();
+      await load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   async function enableReminders() {
@@ -175,9 +213,17 @@ export function TodayPage() {
               <p className="text-xs text-muted-foreground">
                 {category === 'học tập' ? 'Việc học tập cần hạn chót hoặc giờ làm.' : ''}
               </p>
-              <Button type="submit">Thêm việc</Button>
+              <div className="flex gap-2">
+                {editingId != null && (
+                  <Button type="button" variant="ghost" onClick={resetForm}>
+                    Hủy
+                  </Button>
+                )}
+                <Button type="submit">{editingId != null ? 'Lưu thay đổi' : 'Thêm việc'}</Button>
+              </div>
             </div>
             {error && <p className="text-sm text-destructive sm:col-span-2">{error}</p>}
+            {notice && !error && <p className="text-sm text-green-600 sm:col-span-2">{notice}</p>}
           </form>
         </CardContent>
       </Card>
@@ -187,7 +233,7 @@ export function TodayPage() {
           <p className="py-8 text-center text-muted-foreground">Không còn việc nào. Nghỉ ngơi một chút nhé.</p>
         )}
         {pending.map((t) => (
-          <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onDelete={remove} />
+          <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onEdit={startEdit} onDelete={remove} />
         ))}
       </section>
 
@@ -198,7 +244,7 @@ export function TodayPage() {
           </Button>
           {showDone &&
             done.map((t) => (
-              <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onDelete={remove} />
+              <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onEdit={startEdit} onDelete={remove} />
             ))}
         </section>
       )}
@@ -210,11 +256,13 @@ function TaskRow({
   task,
   link,
   onToggle,
+  onEdit,
   onDelete,
 }: {
   task: Task;
   link?: string;
   onToggle: (id: number) => void;
+  onEdit: (task: Task) => void;
   onDelete: (id: number) => void;
 }) {
   const when = task.deadline
@@ -248,6 +296,9 @@ function TaskRow({
             Mở
           </Button>
         )}
+        <Button variant="ghost" size="sm" onClick={() => onEdit(task)} aria-label="Sửa việc">
+          <Pencil className="h-4 w-4" />
+        </Button>
         <Button variant="ghost" size="sm" onClick={() => onDelete(task.id)} aria-label="Xóa việc">
           <Trash2 className="h-4 w-4" />
         </Button>

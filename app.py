@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, send_from_directory
@@ -10,6 +10,7 @@ BASE = Path(__file__).parent
 DIST = BASE / "dist"
 
 app = Flask(__name__, static_folder=str(DIST), static_url_path="")
+init_db()
 
 PRIORITIES = ["Khẩn", "Cao", "Vừa", "Thấp"]
 CATEGORIES = ["học tập", "cá nhân", "nội dung", "sức khỏe", "tài chính"]
@@ -40,9 +41,23 @@ def index():
 
 # ===== Việc hôm nay =====
 
+def reopen_repeating(conn):
+    """Việc lặp lại không có giờ: sang ngày (hoặc tuần) mới thì hiện lại trong danh sách."""
+    today = datetime.now().date()
+    conn.execute(
+        "UPDATE tasks SET done = 0 WHERE done = 1 AND repeat = 'hằng ngày' AND done_day < ?",
+        (today.isoformat(),),
+    )
+    conn.execute(
+        "UPDATE tasks SET done = 0 WHERE done = 1 AND repeat = 'hằng tuần' AND done_day <= ?",
+        ((today - timedelta(days=7)).isoformat(),),
+    )
+
+
 @app.route("/api/tasks", methods=["GET"])
 def list_tasks():
     with get_conn() as conn:
+        reopen_repeating(conn)
         rows = conn.execute(
             "SELECT * FROM tasks ORDER BY done, "
             "CASE priority WHEN 'Khẩn' THEN 0 WHEN 'Cao' THEN 1 WHEN 'Vừa' THEN 2 ELSE 3 END, "
@@ -73,11 +88,72 @@ def add_task():
     return jsonify({"ok": True}), 201
 
 
+REPEAT_STEP = {"hằng ngày": timedelta(days=1), "hằng tuần": timedelta(weeks=1)}
+
+
+def next_occurrence(value, step, now):
+    """Dời mốc thời gian theo chu kỳ lặp cho đến khi nằm sau thời điểm hiện tại."""
+    if not value:
+        return value
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    when += step
+    while when <= now:
+        when += step
+    return when.strftime("%Y-%m-%dT%H:%M")
+
+
+@app.route("/api/tasks/<int:task_id>", methods=["PUT"])
+def update_task(task_id):
+    data = request.get_json(silent=True) or {}
+    error = validate(data)
+    if error:
+        return jsonify({"error": error}), 400
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE tasks SET name = ?, start_time = ?, deadline = ?, priority = ?,
+               category = ?, repeat = ? WHERE id = ?""",
+            (
+                data["name"].strip(),
+                data.get("start_time") or None,
+                data.get("deadline") or None,
+                data["priority"],
+                data["category"],
+                data.get("repeat") or None,
+                task_id,
+            ),
+        )
+    if cur.rowcount == 0:
+        return jsonify({"error": "Không tìm thấy việc"}), 404
+    return jsonify({"ok": True})
+
+
 @app.route("/api/tasks/<int:task_id>/done", methods=["POST"])
 def toggle_done(task_id):
     with get_conn() as conn:
-        conn.execute("UPDATE tasks SET done = 1 - done WHERE id = ?", (task_id,))
-    return jsonify({"ok": True})
+        task = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if not task:
+            return jsonify({"error": "Không tìm thấy việc"}), 404
+        step = REPEAT_STEP.get(task["repeat"])
+        # Việc lặp lại có mốc thời gian: hoàn thành thì dời sang lần kế tiếp thay vì ẩn đi
+        if step and not task["done"] and (task["start_time"] or task["deadline"]):
+            now = datetime.now()
+            conn.execute(
+                "UPDATE tasks SET start_time = ?, deadline = ? WHERE id = ?",
+                (
+                    next_occurrence(task["start_time"], step, now),
+                    next_occurrence(task["deadline"], step, now),
+                    task_id,
+                ),
+            )
+            return jsonify({"ok": True, "rolled": True})
+        conn.execute(
+            "UPDATE tasks SET done = 1 - done, done_day = ? WHERE id = ?",
+            (datetime.now().date().isoformat(), task_id),
+        )
+    return jsonify({"ok": True, "rolled": False})
 
 
 @app.route("/api/tasks/<int:task_id>", methods=["DELETE"])
@@ -553,5 +629,4 @@ def delete_shortcut(sid):
     return jsonify({"ok": True})
 
 if __name__ == "__main__":
-    init_db()
     app.run(debug=True, port=5000)

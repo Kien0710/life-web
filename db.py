@@ -74,3 +74,7 @@ def init_db():
                 created_at TEXT NOT NULL
             )
         """)
+        # Cột bổ sung cho dữ liệu cũ: ngày hoàn thành, dùng để mở lại việc lặp không có giờ
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(tasks)")}
+        if "done_day" not in cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN done_day TEXT")

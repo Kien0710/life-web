@@ -91,8 +91,10 @@ export const api = {
   listTasks: () => request<Task[]>('/api/tasks'),
   addTask: (task: NewTask) =>
     request<{ ok: boolean }>('/api/tasks', { method: 'POST', body: JSON.stringify(task) }),
+  updateTask: (id: number, task: NewTask) =>
+    request<{ ok: boolean }>(`/api/tasks/${id}`, { method: 'PUT', body: JSON.stringify(task) }),
   toggleDone: (id: number) =>
-    request<{ ok: boolean }>(`/api/tasks/${id}/done`, { method: 'POST' }),
+    request<{ ok: boolean; rolled: boolean }>(`/api/tasks/${id}/done`, { method: 'POST' }),
   deleteTask: (id: number) =>
     request<{ ok: boolean }>(`/api/tasks/${id}`, { method: 'DELETE' }),
 
