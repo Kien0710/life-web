@@ -1,29 +1,28 @@
-
-# History and backup
-.history/
-*.history
-* copy
-*.bak
-
-# Dependencies
+# Dependencies & build
 node_modules/
-
-# Python cache
+dist/
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 
-# Environment
+# Dữ liệu cá nhân (đồng bộ qua Drive/OneDrive, không đưa lên Git)
+data.db
+data.db-journal
+music/
+resources/
+*.m4a
+life-web-backup-*.json
+
+# Bí mật
 .env
 .env.*
+!.env.example
 
-# IDE
+# Editor / lịch sử cục bộ
+.history/
 .idea/
 .vscode/
-
-# Build
-dist/
-build/
-
-# Database backup (do not ignore data.db automatically)
+* copy
+* copy.*
+*.bak
