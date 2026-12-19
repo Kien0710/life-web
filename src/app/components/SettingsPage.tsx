@@ -14,7 +14,7 @@ export function SettingsPage() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!window.confirm('Nhập dữ liệu sẽ thay toàn bộ việc hiện có. Bạn có chắc không?')) return;
+    if (!window.confirm('Nhập dữ liệu sẽ thay toàn bộ dữ liệu hiện có (việc, nhật ký, thẻ, tài liệu…). Bạn có chắc không?')) return;
     try {
       const text = await file.text();
       const res = await fetch('/api/import', {
@@ -25,7 +25,7 @@ export function SettingsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Nhập thất bại');
       setIsError(false);
-      setMessage(`Đã nhập ${data.count} việc. Tải lại trang để xem.`);
+      setMessage(`Đã nhập ${data.count} việc, ${data.diary_count} bài nhật ký. Tải lại trang để xem.`);
     } catch (err) {
       setIsError(true);
       setMessage((err as Error).message);
@@ -56,7 +56,7 @@ export function SettingsPage() {
         <CardContent className="flex items-center justify-between gap-4 p-6">
           <div>
             <p className="font-medium text-foreground">Xuất dữ liệu</p>
-            <p className="text-sm text-muted-foreground">Tải toàn bộ việc về máy dưới dạng file JSON để sao lưu.</p>
+            <p className="text-sm text-muted-foreground">Tải toàn bộ dữ liệu (việc, nhật ký, thẻ ôn, tài liệu, chat) về máy dạng file JSON để sao lưu. File nhạc và file đính kèm nằm trong thư mục music/ và resources/.</p>
           </div>
           <Button variant="outline" onClick={() => (window.location.href = '/api/export')}>
             <Download className="mr-2 h-4 w-4" />

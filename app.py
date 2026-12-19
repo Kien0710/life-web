@@ -254,19 +254,35 @@ def save_diary(day):
 
 
 # ===== Sao lưu và khôi phục =====
+# Bảng phụ được sao lưu nguyên dạng (cột theo đúng tên trong SQLite)
+EXTRA_TABLES = {
+    "shadow_log": ["key", "day"],
+    "chat_log": ["role", "content", "created_at"],
+    "resources": ["id", "title", "url", "note", "tags", "task_id", "file_name", "created_at"],
+    "shortcuts": ["name", "url", "task_id", "created_at"],
+    "cards": ["kind", "topic", "front", "back", "example", "box", "due", "last_review", "created_at"],
+}
+EXTRA_REQUIRED = {
+    "shadow_log": ["key", "day"],
+    "chat_log": ["role", "content", "created_at"],
+    "resources": ["title", "created_at"],
+    "shortcuts": ["name", "url", "created_at"],
+    "cards": ["kind", "front", "back", "due", "created_at"],
+}
+
 
 @app.route("/api/export", methods=["GET"])
 def export_data():
     with get_conn() as conn:
-        tasks = conn.execute("SELECT * FROM tasks ORDER BY id").fetchall()
-        diary = conn.execute("SELECT * FROM diary ORDER BY day").fetchall()
-    payload = {
-        "app": "life-web",
-        "version": 2,
-        "exported_at": datetime.now().isoformat(timespec="seconds"),
-        "tasks": [dict(r) for r in tasks],
-        "diary": [dict(r) for r in diary],
-    }
+        payload = {
+            "app": "life-web",
+            "version": 3,
+            "exported_at": datetime.now().isoformat(timespec="seconds"),
+            "tasks": [dict(r) for r in conn.execute("SELECT * FROM tasks ORDER BY id")],
+            "diary": [dict(r) for r in conn.execute("SELECT * FROM diary ORDER BY day")],
+        }
+        for table in EXTRA_TABLES:
+            payload[table] = [dict(r) for r in conn.execute(f"SELECT * FROM {table} ORDER BY id")]
     filename = f"life-web-backup-{datetime.now():%Y-%m-%d}.json"
     return Response(
         json.dumps(payload, ensure_ascii=False, indent=2),
@@ -289,14 +305,27 @@ def import_data():
     for i, d in enumerate(diary, start=1):
         if not DAY_RE.match(str(d.get("day", ""))) or not (d.get("content") or "").strip():
             return jsonify({"error": f"Bài nhật ký thứ {i} không hợp lệ"}), 400
+    # File cũ (v1, v2) không có các bảng phụ: giữ nguyên dữ liệu hiện có của các bảng đó
+    extras = {}
+    for table, required in EXTRA_REQUIRED.items():
+        rows = payload.get(table)
+        if rows is None:
+            continue
+        if not isinstance(rows, list) or any(
+            not isinstance(r, dict) or any(r.get(c) in (None, "") for c in required) for r in rows
+        ):
+            return jsonify({"error": f"Dữ liệu {table} không hợp lệ"}), 400
+        extras[table] = rows
     with get_conn() as conn:
         conn.execute("DELETE FROM tasks")
         conn.execute("DELETE FROM diary")
         conn.executemany(
-            """INSERT INTO tasks (name, start_time, deadline, priority, category, repeat, done, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO tasks (id, name, start_time, deadline, priority, category, repeat,
+                                  done, done_day, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             [
                 (
+                    t.get("id") if isinstance(t.get("id"), int) else None,
                     t["name"].strip(),
                     t.get("start_time") or None,
                     t.get("deadline") or None,
@@ -304,6 +333,7 @@ def import_data():
                     t["category"],
                     t.get("repeat") or None,
                     1 if t.get("done") else 0,
+                    t.get("done_day"),
                     t.get("created_at"),
                 )
                 for t in tasks
@@ -313,7 +343,21 @@ def import_data():
             "INSERT INTO diary (day, content, feedback, updated_at) VALUES (?, ?, ?, ?)",
             [(d["day"], d["content"], d.get("feedback"), d.get("updated_at")) for d in diary],
         )
-    return jsonify({"ok": True, "count": len(tasks), "diary_count": len(diary)})
+        for table, rows in extras.items():
+            cols = EXTRA_TABLES[table]
+            conn.execute(f"DELETE FROM {table}")
+            conn.executemany(
+                f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                [tuple(r.get(c) for c in cols) for r in rows],
+            )
+    return jsonify(
+        {
+            "ok": True,
+            "count": len(tasks),
+            "diary_count": len(diary),
+            "extra": {t: len(r) for t, r in extras.items()},
+        }
+    )
 
 # ===== Luyện nói (bước 4) =====
 
