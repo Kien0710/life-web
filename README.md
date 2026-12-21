@@ -12,14 +12,14 @@ Chi tiết yêu cầu: xem [SPEC.md](SPEC.md) · Giới thiệu dự án: [portf
 | Mục | Có gì |
 |---|---|
 | **Hôm nay** | Thêm, sửa, xóa việc; 4 mức ưu tiên, 5 danh mục; việc học tập bắt buộc có giờ hoặc hạn; việc lặp hằng ngày/tuần tự dời sang lần kế tiếp; nhắc việc Khẩn (trước 3 giờ) và Cao (trước 1 ngày) bằng thông báo trình duyệt |
-| **Tiếng Anh** | Nhật ký mỗi ngày có góp ý lỗi cơ bản · Shadowing và phản xạ trả lời (đọc mẫu giọng Mỹ, ghi âm tại chỗ) · Chat với Gemini ở mức A2 · Thẻ từ vựng/ngữ pháp ôn theo lịch lặp lại 1-2-4-7-15-30-60 ngày |
+| **Tiếng Anh** | Nhật ký mỗi ngày có góp ý lỗi cơ bản · Shadowing và phản xạ trả lời (đọc mẫu giọng Mỹ, ghi âm tại chỗ) · Chat với Gemini ở mức A2 · Thẻ từ vựng/ngữ pháp lật hai mặt, ôn theo lịch lặp lại 1-2-4-7-15-30-60 ngày, có phím tắt (cách: lật, 1: Quên, 2: Nhớ) |
 | **Nhạc** | Upload và phát file m4a |
 | **Tài liệu** | Link, file PDF/ảnh, ghi chú, tag, gắn với việc; đường tắt mở nhanh trang học |
 | **Cài đặt** | Sáng/tối, xuất/nhập toàn bộ dữ liệu ra JSON |
 
 ## Ảnh chụp
 
-| Ôn thẻ từ vựng theo lịch lặp lại | Nhật ký tiếng Anh và góp ý lỗi |
+| Ôn thẻ: lật xem đáp án, thanh tiến độ buổi ôn | Nhật ký tiếng Anh và góp ý lỗi |
 |---|---|
 | ![Ôn thẻ từ vựng](docs/screenshots/lifeweb-vocab.jpg) | ![Nhật ký tiếng Anh](docs/screenshots/lifeweb-diary.jpg) |
 
@@ -28,7 +28,7 @@ Chi tiết yêu cầu: xem [SPEC.md](SPEC.md) · Giới thiệu dự án: [portf
 ## Công nghệ
 
 - **Backend:** Python 3.10+, Flask, SQLite (một file `data.db`)
-- **Frontend:** React 18, Vite 6, Tailwind CSS 4, Radix UI, lucide-react
+- **Frontend:** React 18, Vite 6, Tailwind CSS 4, Radix UI, lucide-react, Motion (hiệu ứng, tự tắt khi bật giảm chuyển động)
 - **AI:** Google Gemini API (gói miễn phí), gọi bằng `urllib`, không cần SDK
 
 ## Cài đặt (một lần)
