@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { MoreHorizontal, Trash2, Volume2 } from 'lucide-react';
 import { Card as UICard, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
+import { FlashCard } from './FlashCard';
 import { api, Card, CardKind, CardStats, Deck } from '../lib/api';
 
 type Mode = 'review' | 'add' | 'list';
@@ -11,6 +13,13 @@ const KIND_LABEL: Record<CardKind, string> = { vocab: 'Từ vựng', grammar: 'N
 
 const inputClass =
   'h-9 w-full rounded-md border border-border bg-input-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring';
+
+// Nhớ thì thẻ đi sang phải, Quên thì đi sang trái (về cuối hàng)
+const cardMotion = {
+  enter: { opacity: 0, scale: 0.97 },
+  center: { opacity: 1, scale: 1, x: 0 },
+  exit: (result: 'good' | 'again') => ({ opacity: 0, x: result === 'good' ? 80 : -80 }),
+};
 
 function speak(text: string) {
   if (!('speechSynthesis' in window)) return;
@@ -33,6 +42,10 @@ export function VocabPage() {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [revealed, setRevealed] = useState(false);
   const [reviewed, setReviewed] = useState(0);
+  const [remembered, setRemembered] = useState(0);
+  const [lastResult, setLastResult] = useState<'good' | 'again'>('good');
+  const answering = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [showMenu, setShowMenu] = useState(false);
@@ -73,9 +86,13 @@ export function VocabPage() {
   const current = queue[0];
 
   async function answer(result: 'good' | 'again') {
-    if (!current) return;
+    // Bấm hai lần liền (hoặc giữ phím) chỉ tính một lượt
+    if (!current || answering.current) return;
+    answering.current = true;
     try {
       await api.reviewCard(current.id, result);
+      setLastResult(result);
+      if (result === 'good') setRemembered((n) => n + 1);
       setRevealed(false);
       setReviewed((n) => n + 1);
       // Quên thì đưa thẻ về cuối hàng để ôn lại ngay trong buổi này
@@ -83,8 +100,31 @@ export function VocabPage() {
       setStats(await api.cardStats());
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      answering.current = false;
     }
   }
+
+  // Nút vừa bấm biến mất sau mỗi bước, nên đưa focus về thẻ để phím tắt và phím Tab chạy tiếp từ đó
+  useEffect(() => {
+    if (!showMenu) cardRef.current?.focus({ preventScroll: true });
+  }, [mode, current?.id, reviewed, revealed]);
+
+  useEffect(() => {
+    if (mode !== 'review' || !current) return;
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || el.closest('input, select, textarea')) return;
+      if (e.key === ' ' && !el.closest('button, a')) {
+        e.preventDefault();
+        setRevealed((r) => !r);
+      } else if (revealed && (e.key === '1' || e.key === '2')) {
+        answer(e.key === '1' ? 'again' : 'good');
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   async function addDeck(name: string) {
     setShowMenu(false);
@@ -178,29 +218,66 @@ export function VocabPage() {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Còn {queue.length} thẻ</span>
-                  <Badge variant="outline">{KIND_LABEL[current.kind]}</Badge>
-                </div>
-                <div className="space-y-2 py-4 text-center">
-                  <p className="text-2xl font-semibold text-foreground">{current.front}</p>
-                  {current.kind === 'vocab' && (
-                    <Button size="sm" variant="ghost" onClick={() => speak(current.front)} aria-label="Nghe phát âm">
-                      <Volume2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                {revealed ? (
-                  <div className="space-y-2 rounded-md bg-accent p-4 text-center">
-                    <p className="text-foreground">{current.back}</p>
-                    {current.example && (
-                      <button className="text-sm italic text-muted-foreground" onClick={() => speak(current.example!)}>
-                        {current.example}
-                      </button>
-                    )}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Còn {queue.length} thẻ</span>
+                    <Badge variant="outline">{KIND_LABEL[current.kind]}</Badge>
                   </div>
-                ) : null}
-                <div className="flex justify-center gap-2 border-t border-border pt-4">
+                  <div
+                    className="h-1 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    aria-label="Tiến độ buổi ôn"
+                    aria-valuemin={0}
+                    aria-valuemax={remembered + queue.length}
+                    aria-valuenow={remembered}
+                  >
+                    <motion.div
+                      className="h-full origin-left bg-primary"
+                      initial={false}
+                      animate={{ scaleX: remembered / (remembered + queue.length) }}
+                    />
+                  </div>
+                </div>
+                <div ref={cardRef} tabIndex={-1} className="overflow-x-clip outline-none">
+                  <AnimatePresence mode="wait" initial={false} custom={lastResult}>
+                    <motion.div
+                      key={`${current.id}-${reviewed}`}
+                      custom={lastResult}
+                      variants={cardMotion}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      transition={{ duration: 0.16 }}
+                    >
+                      <FlashCard
+                        flipped={revealed}
+                        onFlip={() => setRevealed((r) => !r)}
+                        front={
+                          <>
+                            <p className="text-2xl font-semibold text-foreground">{current.front}</p>
+                            {current.kind === 'vocab' && (
+                              <Button size="sm" variant="ghost" onClick={() => speak(current.front)} aria-label="Nghe phát âm">
+                                <Volume2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </>
+                        }
+                        back={
+                          <>
+                            <p className="text-sm text-muted-foreground">{current.front}</p>
+                            <p className="text-xl font-medium text-foreground">{current.back}</p>
+                            {current.example && (
+                              <button className="text-sm italic text-muted-foreground" onClick={() => speak(current.example!)}>
+                                {current.example}
+                              </button>
+                            )}
+                          </>
+                        }
+                      />
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+                <div className="flex justify-center gap-2">
                   {revealed ? (
                     <>
                       <Button variant="outline" onClick={() => answer('again')}>
@@ -212,6 +289,9 @@ export function VocabPage() {
                     <Button onClick={() => setRevealed(true)}>Xem đáp án</Button>
                   )}
                 </div>
+                <p className="hidden text-center text-xs text-muted-foreground [@media(hover:hover)]:block">
+                  Phím cách: lật thẻ · 1: Quên · 2: Nhớ
+                </p>
               </>
             )}
           </CardContent>

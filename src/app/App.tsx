@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { ThemeProvider } from './components/ThemeContext';
 import { AppLayout } from './components/AppLayout';
 import { TodayPage } from './components/TodayPage';
@@ -27,9 +28,12 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <AppLayout currentView={view} onViewChange={setView}>
-        {renderView()}
-      </AppLayout>
+      {/* Người dùng tắt chuyển động trong hệ điều hành thì chỉ còn mờ/hiện */}
+      <MotionConfig reducedMotion="user">
+        <AppLayout currentView={view} onViewChange={setView}>
+          {renderView()}
+        </AppLayout>
+      </MotionConfig>
     </ThemeProvider>
   );
 }

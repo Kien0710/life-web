@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Check, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Bell, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -38,6 +39,7 @@ export function TodayPage() {
   const [repeat, setRepeat] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
+  const [closingId, setClosingId] = useState<number | null>(null);
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
   );
@@ -127,13 +129,22 @@ export function TodayPage() {
   }
 
   async function toggle(id: number) {
+    if (closingId != null) return;
+    // Tick và gạch tên ngay, chờ người dùng kịp thấy rồi mới đưa việc ra khỏi danh sách
+    const finishing = tasks.some((t) => t.id === id && !t.done);
+    if (finishing) setClosingId(id);
     try {
-      const res = await api.toggleDone(id);
+      const [res] = await Promise.all([
+        api.toggleDone(id),
+        new Promise((resolve) => setTimeout(resolve, finishing ? 450 : 0)),
+      ]);
       notified.current.delete(id);
       setNotice(res.rolled ? 'Đã xong. Việc lặp lại được dời sang lần kế tiếp.' : '');
       await load();
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setClosingId(null);
     }
   }
 
@@ -232,9 +243,27 @@ export function TodayPage() {
         {pending.length === 0 && (
           <p className="py-8 text-center text-muted-foreground">Không còn việc nào. Nghỉ ngơi một chút nhé.</p>
         )}
-        {pending.map((t) => (
-          <TaskRow key={t.id} task={t} link={linkByTask.get(t.id)} onToggle={toggle} onEdit={startEdit} onDelete={remove} />
-        ))}
+        <AnimatePresence mode="popLayout">
+          {pending.map((t) => (
+            <motion.div
+              key={t.id}
+              layout="position"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, x: 40 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+            >
+              <TaskRow
+                task={t}
+                closing={closingId === t.id}
+                link={linkByTask.get(t.id)}
+                onToggle={toggle}
+                onEdit={startEdit}
+                onDelete={remove}
+              />
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </section>
 
       {done.length > 0 && (
@@ -254,12 +283,14 @@ export function TodayPage() {
 
 function TaskRow({
   task,
+  closing = false,
   link,
   onToggle,
   onEdit,
   onDelete,
 }: {
   task: Task;
+  closing?: boolean;
   link?: string;
   onToggle: (id: number) => void;
   onEdit: (task: Task) => void;
@@ -270,19 +301,32 @@ function TaskRow({
     : task.start_time
       ? `Giờ làm: ${formatTime(task.start_time)}`
       : null;
+  const checked = task.done || closing;
 
   return (
     <Card className={task.done ? 'opacity-60' : ''}>
       <CardContent className="flex items-center gap-3 p-4">
         <button
           onClick={() => onToggle(task.id)}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border"
-          aria-label="Đánh dấu hoàn thành"
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors ${
+            checked ? 'border-green-600 bg-green-600 text-white' : 'border-muted-foreground/60 hover:border-foreground'
+          }`}
+          role="checkbox"
+          aria-checked={!!checked}
+          aria-label={`Hoàn thành: ${task.name}`}
         >
-          {task.done ? <Check className="h-4 w-4 text-green-600" /> : null}
+          {/* Dấu tick tự vẽ, theo ý tưởng React Bits SpringCheck (https://www.reactbits.dev) */}
+          <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <motion.path
+              d="M3.5 8.5l3 3 6-7"
+              initial={false}
+              animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
+              transition={{ pathLength: { duration: 0.25, ease: 'easeOut' }, opacity: { duration: 0.05 } }}
+            />
+          </svg>
         </button>
         <div className="min-w-0 flex-1">
-          <p className={`truncate font-medium text-foreground ${task.done ? 'line-through' : ''}`}>{task.name}</p>
+          <p className={`truncate font-medium text-foreground ${checked ? 'line-through' : ''}`}>{task.name}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge className={PRIORITY_STYLE[task.priority]}>{task.priority}</Badge>
             <span>{task.category}</span>
